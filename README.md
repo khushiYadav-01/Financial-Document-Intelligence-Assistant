@@ -1,6 +1,6 @@
 # 📄 Financial Document Intelligence Assistant
 
-> An AI-powered financial document processing system that extracts, analyzes, and monitors financial documents using OCR and anomaly detection techniques.
+> Upload invoices and receipts, extract the key fields with OCR and rules, and flag duplicates, unusual amounts and policy violations.
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11-blue?logo=python">
@@ -17,7 +17,13 @@
 
 Financial Document Intelligence Assistant is a full-stack web application that automates financial document processing.
 
-The application extracts text from invoices and receipts using OCR, stores the extracted data, detects anomalies such as duplicate invoices and unusually large transactions, and visualizes insights through an interactive dashboard.
+The application reads the text of an invoice or receipt (Tesseract OCR for images and PDFs), pulls out vendor, invoice number, amount, date and category with regular expressions, stores the record, and runs three checks over all transactions:
+
+- **Duplicates:** same vendor and amount within 7 days
+- **Statistical outliers:** an Isolation Forest (scikit-learn) over the amounts, once there are at least 5 records
+- **Policy violations:** a spending limit for each category
+
+Every flagged transaction comes with a reason in plain words. The results are shown on a dashboard.
 
 This project demonstrates backend API development, OCR integration, anomaly detection, database management, and frontend dashboard development.
 
@@ -25,9 +31,9 @@ This project demonstrates backend API development, OCR integration, anomaly dete
 
 # ✨ Features
 
-- 📄 Upload financial documents (PDF, PNG, JPG, TXT)
+- 📄 Upload financial documents (PDF, PNG, JPG, BMP, TIFF, TXT, CSV)
 - 🔍 OCR-based text extraction
-- 🧾 Invoice information processing
+- 🧾 Rule-based extraction of vendor, invoice number, amount, date and category
 - 🚩 Duplicate invoice detection
 - 📈 Outlier transaction detection
 - 📊 Interactive analytics dashboard
@@ -105,59 +111,49 @@ Financial-Document-Intelligence-Assistant/
 
 # 🚀 Getting Started
 
-## 1️⃣ Clone Repository
-
 ```bash
 git clone https://github.com/khushiYadav-01/Financial-Document-Intelligence-Assistant.git
-
 cd Financial-Document-Intelligence-Assistant
 ```
 
----
+## Option A: Docker
 
-## 2️⃣ Backend Setup
+Tesseract and Poppler are installed inside the backend image.
+
+```bash
+docker compose up --build
+```
+
+Dashboard: http://localhost:3000 · API docs: http://localhost:8000/docs
+
+## Option B: Run it locally
+
+You need Python 3.11 or 3.12, Node.js, and two system tools. Without them, `.txt` and `.csv` uploads still work, but images and PDFs fail.
+
+| OS | Install Tesseract and Poppler |
+| --- | --- |
+| Windows | `winget install UB-Mannheim.TesseractOCR` and `winget install oschwartz10612.Poppler` |
+| macOS | `brew install tesseract poppler` |
+| Ubuntu | `sudo apt install tesseract-ocr poppler-utils` |
+
+Both must be on your `PATH`: check with `tesseract --version` and `pdftoppm -v`.
+
+**Backend** (http://127.0.0.1:8000, API docs at `/docs`):
 
 ```bash
 cd backend
-
 python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-
 uvicorn app.main:app --reload
 ```
 
-Backend runs on:
-
-```
-http://127.0.0.1:8000
-```
-
-Swagger API:
-
-```
-http://127.0.0.1:8000/docs
-```
-
----
-
-## 3️⃣ Frontend Setup
+**Frontend** (http://localhost:5173), in a second terminal:
 
 ```bash
 cd frontend
-
 npm install
-
 npm run dev
-```
-
-Frontend:
-
-```
-http://localhost:5173
 ```
 
 ---
@@ -251,18 +247,20 @@ Sample financial documents are available in
 backend/sample_data/generated
 ```
 
-Use these documents to test the application.
+Upload all eight to try the application: three of them get flagged (a duplicate, a statistical outlier and policy limit breaches).
 
 ---
 
 # 📦 API Endpoints
 
 | Method | Endpoint | Description |
-|---------|----------|-------------|
-| GET | `/` | Health Check |
-| POST | `/upload` | Upload Document |
-| GET | `/transactions` | Fetch Transactions |
-| GET | `/summary` | Dashboard Summary |
+|--------|----------|-------------|
+| GET | `/` | Health check |
+| POST | `/api/upload` | Upload a document and run the checks |
+| GET | `/api/transactions` | List transactions (`?flagged_only=true` for flagged ones) |
+| GET | `/api/transactions/{id}` | One transaction |
+| DELETE | `/api/transactions/{id}` | Delete a transaction and rerun the checks |
+| GET | `/api/summary` | Dashboard totals |
 
 ---
 
